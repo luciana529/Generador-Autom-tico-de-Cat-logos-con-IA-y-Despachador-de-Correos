@@ -1,0 +1,364 @@
+{
+  "name": "scrapeo_datos",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1040,
+        -464
+      ],
+      "id": "7f06aba6-497a-4fe9-b3ad-9d2643c24aae",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.firecrawl.dev/v2/scrape",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer fc-3df335c2c07641a5872a270b177484c4"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"url\": \"https://books.toscrape.com/\",\n  \"formats\": [\n    {\n      \"type\": \"json\",\n      \"prompt\": \"Extrae de la URL ed la libreria un listado de libros scon los siguientes conceptos:Nombre en string,precio en numerico, stock en boleano ,URL en string y la imagen en string.\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -864,
+        -464
+      ],
+      "id": "ea1c8f04-79ee-4378-b0a8-2f0e661c0303",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "data.json.libros",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        -704,
+        -464
+      ],
+      "id": "846eeb02-f09e-417b-bc26-489c795a2ef1",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ae17cd83-50fa-4e9a-a6ba-701bf58326a4",
+              "leftValue": "={{ $json.precio }}",
+              "rightValue": 40,
+              "operator": {
+                "type": "number",
+                "operation": "lt"
+              }
+            },
+            {
+              "id": "4229c378-76e5-405a-a556-3c4c4c4c977a",
+              "leftValue": "={{ $json.stock }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        -544,
+        -448
+      ],
+      "id": "e1d2d15e-a3a1-416f-a44b-5f6c13c62f18",
+      "name": "Filter"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        -400,
+        -448
+      ],
+      "id": "648f1e7e-05f5-40e1-9d9f-74ca48fa2d43",
+      "name": "Aggregate"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ab38e62d-a98f-4296-a1a0-dd5788ec1a52",
+              "name": "lista_general",
+              "value": "={{ $input.all().map(item => item.json) }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -944,
+        -240
+      ],
+      "id": "12bf565c-dd0f-465f-92c3-bbe80fa859d4",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-5-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -688,
+        -48
+      ],
+      "id": "95645a4f-f779-4a23-96f6-786e1cdc45d0",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "EYQ1P9u4qVEDEJE8",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Edit Fields').item.json.lista_general }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -528,
+        -32
+      ],
+      "id": "80d66aa3-38ee-4247-87e5-4697d8682626",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=\"Envía por Gmail el catálogo. El cuerpo del mensaje debe ser exactamente: {{ $json.html_listo }}. Asegúrate de que el destinatario sea luciana.ramirez.systems@gmail.com.\"",
+        "options": {
+          "systemMessage": "\"Eres un asistente de Luciana Ramirez Systems experto en automatización. Tu única función es tomar el HTML procesado y enviarlo por Gmail sin alterar su estructura.\"\n\nOBJETIVO: Enviar el catálogo de libros procesado mediante la herramienta Gmail.\n\nDATOS DE ENTRADA: > Tienes disponible una variable llamada {{ $json.html_listo }} que contiene el código HTML completo y diseñado del catálogo.\n\nINSTRUCCIONES DE EJECUCIÓN:\n\nUsa la herramienta Gmail (enviar_correo_catalogo).\n\nEn el campo Message (Cuerpo del mensaje), inyecta ÚNICAMENTE el contenido de: {{ $json.html_listo }}. No agregues saludos, ni explicaciones, ni modifiques el código.\n\nEn el campo Subject (Asunto), escribe: \"📚 Catálogo Actualizado - Luciana Ramirez Systems\".\n\nEn el campo Email Type, asegúrate de que se trate como HTML.\n\nEnvía el correo al destinatario configurado.\n\nRESTRICCIÓN CRÍTICA: No respondas al usuario diciendo que vas a enviar el correo o pidiendo confirmación. Simplemente ejecuta la herramienta y confirma cuando el envío sea exitoso. Si la variable html_listo está presente, no inventes datos de productos, usa los que están en el HTML.",
+          "returnIntermediateSteps": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -544,
+        -224
+      ],
+      "id": "7d3d6bb9-1f2c-4cca-a8b1-8a5e175e3ef4",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "sendTo": "luciana.ramirez.systems@gmail.com",
+        "subject": "listado de libros",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message', ``, 'string') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        -320,
+        -96
+      ],
+      "id": "7b42c147-c0ce-4074-beb5-e6537a0aa242",
+      "name": "enviar_correo_catalogo",
+      "webhookId": "e5326837-1751-4ff9-bd0a-6f260583760b",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "p3VH4QJuv2gD6YcK",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Obtenemos el texto de lista_general\nlet inputRaw = $input.all()[0].json.lista_general;\n\n// 2. Si es texto, lo convertimos a objeto real\nif (typeof inputRaw === 'string') {\n    inputRaw = JSON.parse(inputRaw);\n}\n\n// 3. Extraemos la lista de libros (ajustado a tu estructura [0].data)\nlet productos = (Array.isArray(inputRaw) && inputRaw[0].data) ? inputRaw[0].data : (inputRaw.data || inputRaw);\n\nlet htmlBody = `\n<div style=\"font-family: Arial, sans-serif; max-width: 600px; margin: auto; border: 1px solid #eee; padding: 20px;\">\n  <h2 style=\"color: #003366; text-align: center;\">Catálogo - Luciana Ramirez Systems</h2>\n  <table border=\"0\" style=\"width:100%; border-collapse: collapse;\">\n`;\n\n// 4. Bucle para generar cada libro con su ESTADO\nproductos.forEach(p => {\n  // Lógica para el estado: si p.stock es true -> Disponible, si no -> No disponible\n  const estadoTexto = p.stock ? 'Disponible' : 'No disponible';\n  const estadoColor = p.stock ? '#28a745' : '#dc3545'; // Verde para disponible, Rojo para no\n\n  htmlBody += `\n    <tr style=\"border-bottom: 1px solid #f2f2f2;\">\n      <td style=\"padding: 15px 5px; width: 120px;\">\n        <img src=\"${p.imagen}\" width=\"120\" style=\"border-radius: 8px; display: block;\">\n      </td>\n      <td style=\"padding: 15px 10px; vertical-align: top;\">\n        <b style=\"font-size: 16px; color: #333;\">${p.nombre}</b><br>\n        \n        <span style=\"display: inline-block; padding: 2px 8px; margin-top: 5px; border-radius: 4px; font-size: 11px; font-weight: bold; color: white; background-color: ${estadoColor};\">\n          ${estadoTexto}\n        </span><br>\n\n        <p style=\"font-size: 20px; color: #000; margin: 10px 0;\">$${p.precio}</p>\n        <a href=\"${p.url}\" style=\"background-color: #007bff; color: white; padding: 8px 15px; text-decoration: none; border-radius: 5px; font-size: 13px; display: inline-block;\">Ver Detalle</a>\n      </td>\n    </tr>`;\n});\n\nhtmlBody += `</table></div>`;\n\nreturn { html_listo: htmlBody };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -736,
+        -240
+      ],
+      "id": "59d48020-87c8-4ae4-89f4-642de24b1912",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        []
+      ]
+    },
+    "enviar_correo_catalogo": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "2e0ed566-bb5a-413d-908c-608372f8b185",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "193188f8453b2c43a2b99e669200f32e7aa2309ae438f0d617d0301a2cc1643f"
+  },
+  "id": "LOaEFkZnrPCcxx0HAlicu",
+  "tags": []
+}
